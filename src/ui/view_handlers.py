@@ -476,6 +476,21 @@ class _ViewHandlers:
         labels = self._etiquetas_insumo(tipo)
         self._asignar_insumo(tipo, ruta)
         self._actualizar_ui_insumo(tipo, name, labels, ruta)
+        # FPE: validación best-effort de CODIGO_SKU en el requerimiento. Si el
+        # archivo trae columnas pero no CODIGO_SKU se avisa sin bloquear; el
+        # aviso queda registrado en la entrada de _insumo_files.
+        # Se extiende a 'extra' para no perder el aviso si la clasificación
+        # cae al fallback cuando falta el slot de requerimientos.
+        if tipo in ("mecanica", "extra") and self._tipo_incluye("feria_preventa"):
+            columnas = self._leer_columnas_header(ruta)
+            if columnas and "CODIGO_SKU" not in columnas:
+                self.app.show_snackbar(
+                    f"'{name}' no tiene la columna CODIGO_SKU. El cálculo "
+                    f"puede quedar sin insumos por SKU.",
+                    self.app.G360_WARNING,
+                )
+                if self._insumo_files:
+                    self._insumo_files[-1]["aviso_sku"] = True
         self._renderizar_lista_insumos()
         # Un insumo entra al calculo: el resultado previo quedo obsoleto (se
         # ejecutaria con la lista anterior). Sin esto la vista previa sigue
@@ -507,20 +522,62 @@ class _ViewHandlers:
         # VRS: distribuye por orden de carga (lista → cantidad).
         if self._tipo_incluye("diferencia_stock"):
             return "lista_precios" if not self.lista_path else "cantidad"
-        # Match por nombre del archivo.
-        if "lista" in lower or "precio" in lower or "condicion" in lower:
-            return "lista_precios"
+        # Match por nombre del archivo: sku primero, luego descuento/rebate
+        # antes que lista/precio para no clasificar mal
+        # "Lista_de_Descuentos.xlsx" como lista_precios.
         if "sku" in lower or "filtro" in lower:
             return "sku"
-        if "stock" in lower or "cantidad" in lower:
-            return "cantidad"
         if "descuento" in lower or "%" in lower or "rebate" in lower:
             return "porcentaje"
+        if "stock" in lower or "cantidad" in lower:
+            return "cantidad"
+        if "lista" in lower or "precio" in lower or "condicion" in lower:
+            return "lista_precios"
+
+        # Clasificacion robusta por columnas del XLSX (solo si el tipo
+        # resultante esta en needs del caso actual).
+        columnas = self._leer_columnas_header(ruta)
+        if columnas:
+            tipo_por_columnas = None
+            if "DESCUENTO_PORCENTAJE" in columnas:
+                tipo_por_columnas = "porcentaje"
+            elif "PRECIO_BASE" in columnas:
+                tipo_por_columnas = "lista_precios"
+            elif "CANTIDAD_DEVUELTA" in columnas:
+                tipo_por_columnas = "cantidad"
+            elif "CANTIDAD_A_SUSTENTAR" in columnas:
+                tipo_por_columnas = "cantidad"
+            if tipo_por_columnas and tipo_por_columnas in needs:
+                return tipo_por_columnas
+
         # Fallback: primer slot libre.
         for cand in ("lista_precios", "sku", "cantidad", "porcentaje", "mecanica"):
             if cand in needs and not (asignado[cand]() if cand in asignado else None):
                 return cand
         return "extra"
+
+    def _leer_columnas_header(self, ruta: str) -> set:
+        """Lee el header del XLSX y devuelve el set de nombres de columna.
+
+        Asume que el header está en la fila 1 (min_row=1, max_row=1): las
+        plantillas oficiales y los archivos de apoyo del ERP llevan los
+        encabezados en la primera fila de datos.
+
+        Best-effort: si no es un XLSX valido o no se puede leer, retorna un
+        set vacio sin reventar el flujo.
+        """
+        try:
+            from openpyxl import load_workbook
+
+            wb = load_workbook(ruta, read_only=True, data_only=True)
+            try:
+                ws = wb.active
+                header = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
+                return {str(c).strip() for c in header if c is not None}
+            finally:
+                wb.close()
+        except Exception:
+            return set()
 
     def _etiquetas_insumo(self, tipo: str) -> dict:
         """Retorna el mapeo tipo → label visible para los insumos del caso actual."""
@@ -536,6 +593,9 @@ class _ViewHandlers:
             labels = {
                 "lista_precios": "Cantidad y precio por SKU",
                 "cantidad": "Override de cantidades",
+                # "extra" se conserva del mapeo base (Adjunto) para evitar
+                # KeyError si un archivo cae sin slot en VRS.
+                "extra": "Adjunto",
             }
         if self._tipo_incluye("feria_preventa"):
             labels["mecanica"] = "Requerimientos"
@@ -588,11 +648,14 @@ class _ViewHandlers:
         # DO: deshabilitar % global al cargar archivo
         if self._tipo_incluye("descuento_precio"):
             self.descuento_pct.disabled = True
-        # Registrar para preview
+        # Registrar para preview. tipo_key guarda la clave canonica (lista_precios,
+        # sku, cantidad, porcentaje, mecanica, extra) para que la vista y el gate
+        # no dependan del label traducido; tipo sigue siendo el label visible.
         self._insumo_files.append(
             {
                 "ruta": ruta,
                 "tipo": labels[tipo],
+                "tipo_key": tipo,
                 "lbl": name,
                 "preview": None,
                 "preview_loading": True,
@@ -780,12 +843,27 @@ class _ViewHandlers:
         """El historial debe estar cargado para cualquier cálculo."""
         return self.df_historial is not None
 
+    def _archivos_extra(self) -> list:
+        """Nombres de archivos cuyo tipo asignado es 'extra' (sin slot válido).
+
+        Un archivo extra no alimenta ningún insumo del caso, pero si hay alguno
+        cargado el cálculo queda bloqueado hasta quitarlo.
+        """
+        return [
+            f["lbl"]
+            for f in (getattr(self, "_insumo_files", None) or [])
+            if f.get("tipo_key", "extra") == "extra" or f.get("tipo") == "Adjunto"
+        ]
+
     def _insumos_especificos_disponibles(self, cfg):
         """Validaciones específicas por tipo de caso."""
         necesita_lista = self._insumo_necesita("lista_precios", cfg)
         puede = self.df_historial is not None
         if necesita_lista:
             puede = puede and self.lista_path is not None
+        # Gate extra: un archivo sin slot válido bloquea la ejecución hasta
+        # quitarlo, cualquiera que sea el resto de insumos.
+        puede = puede and not getattr(self, "_archivos_extra", lambda: [])()
         if cfg.get("strategy") == "feria_preventa":
             puede = puede and len(self.requerimientos_paths) > 0
         if self.tipo_actual == "ANF":
@@ -827,6 +905,14 @@ class _ViewHandlers:
         if self.df_historial is None:
             self.lbl_ejecutar_hint.value = (
                 "En Datos del caso, busca y aplica un fragmento del historial."
+            )
+        # Rama extra: archivo sin slot válido bloquea la ejecución. Va antes de
+        # lista_precios para que un extra no se oculte tras "falta lista".
+        extras = self._archivos_extra()
+        if extras:
+            nombres = " · ".join(extras)
+            self.lbl_ejecutar_hint.value = (
+                f"Archivo(s) sin insumo válido: {nombres}. Quítelo(s) antes de ejecutar."
             )
         elif self._insumo_necesita("lista_precios", cfg) and not self.lista_path:
             if self._tipo_incluye("diferencia_stock"):

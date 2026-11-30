@@ -3760,9 +3760,13 @@ class _ViewPanels:
                                         overflow=ft.TextOverflow.ELLIPSIS,
                                     ),
                                     ft.Text(
-                                        f["tipo"],
+                                        f"→ {'extra' if f.get('tipo_key') == 'extra' else f['tipo']}",
                                         size=G360Theme.TYPE_SUBTITLE,
-                                        color=G360Theme.text_muted_color(),
+                                        color=(
+                                            G360Theme.warning_color()
+                                            if f.get("tipo_key") == "extra"
+                                            else G360Theme.text_muted_color()
+                                        ),
                                     ),
                                 ],
                                 spacing=1,
