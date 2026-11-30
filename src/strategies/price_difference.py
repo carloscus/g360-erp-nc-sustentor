@@ -8,6 +8,13 @@ from src.domain import (
     generar_texto_alerta,
 )
 from src.validation.normalization import NormalizationEngine, PRECIO_DECIMALES
+from src.core.redondeo import (
+    REDONDEAR_PORCENTAJE,
+    REDONDEAR_PRECIO,
+    REDONDEAR_SOLES,
+    redondear,
+    redondear_serie,
+)
 from src.core.utils import normalizar_porcentaje, normalizar_porcentaje_serie
 from src.core.nc_reconciliation import (
     normalizar_cliente,
@@ -444,12 +451,15 @@ class PriceDifferenceStrategy:
         df["CANTIDAD_CALCULO"] = df["CANTIDAD_FACTURADA"]
         df["SOLES_FACTURA"] = soles.fillna(0).astype(float)
         df["SOLES_CALCULO"] = df["SOLES_FACTURA"]
-        df["PRECIO_HIST_FACTURA"] = np.where(
-            df["CANTIDAD_FACTURADA"] > 0,
-            df["SOLES_FACTURA"] / df["CANTIDAD_FACTURADA"],
-            0,
-        ).round(PRECIO_DECIMALES)
-        df["TOTAL_FACTURA_EXACTO"] = df["SOLES_FACTURA"].round(2)
+        df["PRECIO_HIST_FACTURA"] = redondear_serie(
+            np.where(
+                df["CANTIDAD_FACTURADA"] > 0,
+                df["SOLES_FACTURA"] / df["CANTIDAD_FACTURADA"],
+                0,
+            ),
+            REDONDEAR_PRECIO,
+        )
+        df["TOTAL_FACTURA_EXACTO"] = redondear_serie(df["SOLES_FACTURA"], REDONDEAR_SOLES)
         df["ALERTA_NOTAS"] = ""
         df["AUDITORIA_NOTAS"] = ""
 
@@ -629,21 +639,29 @@ class PriceDifferenceStrategy:
             return pd.DataFrame(), [], pd.DataFrame()
 
         merged = self._aplicar_reconciliacion_notas(merged, config or {})
-        merged["PRECIO_HIST"] = np.where(
-            merged["CANTIDAD_FACTURADA"] > 0,
-            merged["SOLES_CALCULO"] / merged["CANTIDAD_FACTURADA"],
-            0,
-        ).round(PRECIO_DECIMALES)
+        merged["PRECIO_HIST"] = redondear_serie(
+            np.where(
+                merged["CANTIDAD_FACTURADA"] > 0,
+                merged["SOLES_CALCULO"] / merged["CANTIDAD_FACTURADA"],
+                0,
+            ),
+            REDONDEAR_PRECIO,
+        )
         merged["PRECIO_NETO"] = merged[precio_col]
-        merged["DESCUENTO_COMPUESTO"] = np.where(
-            merged["PRECIO_BASE"] > 0,
-            (1 - merged["PRECIO_NETO"] / merged["PRECIO_BASE"]).round(4),
-            0,
+        merged["DESCUENTO_COMPUESTO"] = redondear_serie(
+            np.where(
+                merged["PRECIO_BASE"] > 0,
+                (1 - merged["PRECIO_NETO"] / merged["PRECIO_BASE"]),
+                0,
+            ),
+            REDONDEAR_PORCENTAJE,
         )
-        merged["DIFERENCIA"] = (merged["PRECIO_HIST"] - merged["PRECIO_NETO"]).round(
-            PRECIO_DECIMALES
+        merged["DIFERENCIA"] = redondear_serie(
+            merged["PRECIO_HIST"] - merged["PRECIO_NETO"], REDONDEAR_PRECIO
         )
-        merged["MONTO_NC"] = (merged["DIFERENCIA"].clip(lower=0) * merged["CANTIDAD"]).round(2)
+        merged["MONTO_NC"] = redondear_serie(
+            merged["DIFERENCIA"].clip(lower=0) * merged["CANTIDAD"], REDONDEAR_SOLES
+        )
 
         merged["FACTURA"] = merged.apply(_build_factura, axis=1)
 
@@ -838,8 +856,8 @@ class PriceDifferenceStrategy:
                         motor="PriceDifference",
                     )
                 )
-            dif = round(float(moda) - float(neto), PRECIO_DECIMALES)
-            monto = round(float(g["MONTO_NC"].sum()), 2)
+            dif = redondear(float(moda) - float(neto), REDONDEAR_PRECIO)
+            monto = redondear(float(g["MONTO_NC"].sum()), REDONDEAR_SOLES)
             if cant_total <= 0:
                 alerta_txt = "OK"
             elif dif > 0 and not self._dentro_de_tol_redondeo(dif, cant_total, base):
@@ -957,11 +975,15 @@ class PriceDifferenceStrategy:
                 "CANTIDAD": cant_total,
                 "CANTIDAD_CALCULO": cant_total,
                 "CANTIDAD_FACTURADA": float(g.get("CANTIDAD_FACTURADA", g["CANTIDAD"]).sum()),
-                "SOLES": round(soles_total, 2),
-                "SOLES_CALCULO": round(float(g.get("SOLES_CALCULO", g["SOLES"]).sum()), 2),
+                "SOLES": redondear(soles_total, REDONDEAR_SOLES),
+                "SOLES_CALCULO": redondear(
+                    float(g.get("SOLES_CALCULO", g["SOLES"]).sum()), REDONDEAR_SOLES
+                ),
                 "PRECIO_HIST": float(moda),
                 "PRECIO_HIST_FACTURA": (
-                    round(soles_total / float(g["CANTIDAD_FACTURADA"].sum()), PRECIO_DECIMALES)
+                    redondear(
+                        soles_total / float(g["CANTIDAD_FACTURADA"].sum()), REDONDEAR_PRECIO
+                    )
                     if "CANTIDAD_FACTURADA" in g and float(g["CANTIDAD_FACTURADA"].sum()) > 0
                     else float(moda)
                 ),
@@ -969,7 +991,7 @@ class PriceDifferenceStrategy:
                 "DIFERENCIA": dif,
                 "MONTO_NC": monto,
                 "MONTO_EXACTO": monto,
-                "TOTAL_FACTURA_EXACTO": round(soles_total, 2),
+                "TOTAL_FACTURA_EXACTO": redondear(soles_total, REDONDEAR_SOLES),
                 "FACTURA": fac_principal,
                 "FACTURAS": ", ".join(facturas),
                 "ALERTA": " | ".join([alerta_txt, *note_alerts]) if note_alerts else alerta_txt,
@@ -1054,21 +1076,27 @@ class PriceDifferenceStrategy:
         merged = merged.merge(req_clean.rename(columns={"SKU": "CODIGO"}), on="CODIGO", how="left")
         merged["DESC_REQ"] = merged["DESC_REQ"].fillna(0)
 
-        merged["PRECIO_NETO"] = (merged[precio_col] * (1 - merged["DESC_REQ"])).round(
-            PRECIO_DECIMALES
+        merged["PRECIO_NETO"] = redondear_serie(
+            merged[precio_col] * (1 - merged["DESC_REQ"]), REDONDEAR_PRECIO
         )
-        merged["PRECIO_HIST"] = np.where(
-            merged["CANTIDAD"] > 0, merged["SOLES"] / merged["CANTIDAD"], 0
-        ).round(PRECIO_DECIMALES)
-        merged["DESCUENTO_COMPUESTO"] = np.where(
-            merged["PRECIO_BASE"] > 0,
-            (1 - merged["PRECIO_NETO"] / merged["PRECIO_BASE"]).round(4),
-            0,
+        merged["PRECIO_HIST"] = redondear_serie(
+            np.where(merged["CANTIDAD"] > 0, merged["SOLES"] / merged["CANTIDAD"], 0),
+            REDONDEAR_PRECIO,
         )
-        merged["DIFERENCIA"] = (merged["PRECIO_HIST"] - merged["PRECIO_NETO"]).round(
-            PRECIO_DECIMALES
+        merged["DESCUENTO_COMPUESTO"] = redondear_serie(
+            np.where(
+                merged["PRECIO_BASE"] > 0,
+                (1 - merged["PRECIO_NETO"] / merged["PRECIO_BASE"]),
+                0,
+            ),
+            REDONDEAR_PORCENTAJE,
         )
-        merged["MONTO_NC"] = (merged["DIFERENCIA"].clip(lower=0) * merged["CANTIDAD"]).round(2)
+        merged["DIFERENCIA"] = redondear_serie(
+            merged["PRECIO_HIST"] - merged["PRECIO_NETO"], REDONDEAR_PRECIO
+        )
+        merged["MONTO_NC"] = redondear_serie(
+            merged["DIFERENCIA"].clip(lower=0) * merged["CANTIDAD"], REDONDEAR_SOLES
+        )
 
         merged["FACTURA"] = merged.apply(_build_factura, axis=1)
 
@@ -1156,18 +1184,23 @@ class PriceDifferenceStrategy:
             return pd.DataFrame(), []
 
         merged = self._aplicar_reconciliacion_notas(merged, config or {})
-        merged["PRECIO_HIST"] = np.where(
-            merged["CANTIDAD_FACTURADA"] > 0,
-            merged["SOLES_CALCULO"] / merged["CANTIDAD_FACTURADA"],
-            0,
-        ).round(PRECIO_DECIMALES)
-        merged["PRECIO_NETO"] = (merged["PRECIO_HIST"] * (1 - merged["DESCUENTO"])).round(
-            PRECIO_DECIMALES
+        merged["PRECIO_HIST"] = redondear_serie(
+            np.where(
+                merged["CANTIDAD_FACTURADA"] > 0,
+                merged["SOLES_CALCULO"] / merged["CANTIDAD_FACTURADA"],
+                0,
+            ),
+            REDONDEAR_PRECIO,
         )
-        merged["DIFERENCIA"] = (merged["PRECIO_HIST"] - merged["PRECIO_NETO"]).round(
-            PRECIO_DECIMALES
+        merged["PRECIO_NETO"] = redondear_serie(
+            merged["PRECIO_HIST"] * (1 - merged["DESCUENTO"]), REDONDEAR_PRECIO
         )
-        merged["MONTO_NC"] = (merged["DIFERENCIA"].clip(lower=0) * merged["CANTIDAD"]).round(2)
+        merged["DIFERENCIA"] = redondear_serie(
+            merged["PRECIO_HIST"] - merged["PRECIO_NETO"], REDONDEAR_PRECIO
+        )
+        merged["MONTO_NC"] = redondear_serie(
+            merged["DIFERENCIA"].clip(lower=0) * merged["CANTIDAD"], REDONDEAR_SOLES
+        )
 
         merged["FACTURA"] = merged.apply(_build_factura, axis=1)
         merged["%_DESCUENTO"] = merged["DESCUENTO"]
@@ -1302,14 +1335,19 @@ class PriceDifferenceStrategy:
             return pd.DataFrame(), []
 
         df = self._aplicar_reconciliacion_notas(df, config or {})
-        df["PRECIO_HIST"] = np.where(
-            df["CANTIDAD_FACTURADA"] > 0,
-            df["SOLES_CALCULO"] / df["CANTIDAD_FACTURADA"],
-            0,
-        ).round(PRECIO_DECIMALES)
-        df["PRECIO_NETO"] = (df["PRECIO_HIST"] * (1 - pct)).round(PRECIO_DECIMALES)
-        df["DIFERENCIA"] = (df["PRECIO_HIST"] - df["PRECIO_NETO"]).round(PRECIO_DECIMALES)
-        df["MONTO_NC"] = (df["DIFERENCIA"].clip(lower=0) * df["CANTIDAD"]).round(2)
+        df["PRECIO_HIST"] = redondear_serie(
+            np.where(
+                df["CANTIDAD_FACTURADA"] > 0,
+                df["SOLES_CALCULO"] / df["CANTIDAD_FACTURADA"],
+                0,
+            ),
+            REDONDEAR_PRECIO,
+        )
+        df["PRECIO_NETO"] = redondear_serie(df["PRECIO_HIST"] * (1 - pct), REDONDEAR_PRECIO)
+        df["DIFERENCIA"] = redondear_serie(df["PRECIO_HIST"] - df["PRECIO_NETO"], REDONDEAR_PRECIO)
+        df["MONTO_NC"] = redondear_serie(
+            df["DIFERENCIA"].clip(lower=0) * df["CANTIDAD"], REDONDEAR_SOLES
+        )
         df["FACTURA"] = df.apply(_build_factura, axis=1)
         df["%_DESCUENTO"] = pct
         desc_aud = df.apply(

@@ -3,6 +3,7 @@ import pandas as pd
 import logging
 from typing import List, Dict, Tuple, Optional
 from src.core.models import ProcessedItem
+from src.core.redondeo import REDONDEAR_PRECIO, REDONDEAR_SOLES, redondear
 from src.core.utils import split_doc_id, build_doc_full, safe_int, safe_float
 
 logger = logging.getLogger(__name__)
@@ -173,7 +174,7 @@ class AllocationEngine:
         nombre = reciente["ARTICULO"]
 
         if cantidad_nc <= 0:
-            p_ref = round(float(reciente["PRECIO_UNITARIO"]), 2)
+            p_ref = redondear(float(reciente["PRECIO_UNITARIO"]), REDONDEAR_SOLES)
             return ProcessedItem(
                 codigo_limpio,
                 nombre,
@@ -245,7 +246,7 @@ class AllocationEngine:
         return res
 
     def _finalizar_item(self, cod, nom, cant_nc, porc, asig, reciente, forzar) -> ProcessedItem:
-        precio_ref = round(safe_float(reciente["PRECIO_UNITARIO"]), 5)
+        precio_ref = redondear(safe_float(reciente["PRECIO_UNITARIO"]), REDONDEAR_PRECIO)
         status = "OK"
 
         if asig["restante"] > 0:
@@ -265,7 +266,7 @@ class AllocationEngine:
             p_max = max(asig["precios"])
             status = f"INFO: Precios variables (Rango: {p_min:.5f}-{p_max:.5f}). Se uso el mas reciente: {precio_ref:.5f}"
 
-        m_desc_u = round(precio_ref * porc, 5)
+        m_desc_u = redondear(precio_ref * porc, REDONDEAR_PRECIO)
         cant_f = int(cant_nc if forzar else asig["asignado"])
 
         doc_ref = asig["docs"][0] if asig["docs"] else ""
@@ -277,8 +278,8 @@ class AllocationEngine:
             CANTIDAD_REAL_ENCONTRADA=cant_f,
             PRECIO_UNITARIO=precio_ref,
             MONTO_DESCUENTO_UNITARIO=m_desc_u,
-            PRECIO_NETO_FINAL=round(precio_ref - m_desc_u, 5),
-            SUBTOTAL_DESCUENTO=round(m_desc_u * cant_f, 2),
+            PRECIO_NETO_FINAL=redondear(precio_ref - m_desc_u, REDONDEAR_PRECIO),
+            SUBTOTAL_DESCUENTO=redondear(m_desc_u * cant_f, REDONDEAR_SOLES),
             PORCENTAJE_APLICADO=porc,
             DOCUMENTOS=asig["docs"],
             STATUS=status,

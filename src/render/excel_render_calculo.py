@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 
+from src.core.redondeo import REDONDEAR_PRECIO, REDONDEAR_SOLES, redondear
 from openpyxl.styles import Alignment, Border, Side, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -407,7 +408,7 @@ class _CalculoWriter:
                             "None",
                         ):
                             try:
-                                monto_estatico = round(float(_monto_exacto), 2)
+                                monto_estatico = redondear(float(_monto_exacto), REDONDEAR_SOLES)
                             except (TypeError, ValueError):
                                 monto_estatico = 0
                     if monto_estatico is not None:
@@ -786,7 +787,7 @@ class _CalculoWriter:
                         ):
                             # Consolidado: total de soles por suma exacta de líneas.
                             try:
-                                cell.value = round(float(_total_exacto), 2)
+                                cell.value = redondear(float(_total_exacto), REDONDEAR_SOLES)
                             except (TypeError, ValueError):
                                 cell.value = 0
                         else:
@@ -948,7 +949,7 @@ class _CalculoWriter:
                             col_letters.get(dc) for dc in desc_cols if col_letters.get(dc)
                         ]
                         if redondeado and neto_val is not None:
-                            cell.value = round(neto_val, 5)
+                            cell.value = redondear(neto_val, REDONDEAR_PRECIO)
                             cell.number_format = "#,##0.00000"
                         elif lista_l:
                             if desc_letters_in:
@@ -961,7 +962,7 @@ class _CalculoWriter:
                                 # Sin descuentos: referencia viva al precio de lista
                                 cell.value = f"={lista_l}{r}"
                         elif neto_val is not None:
-                            cell.value = round(neto_val, 5)
+                            cell.value = redondear(neto_val, REDONDEAR_PRECIO)
                             cell.number_format = "#,##0.00000"
                         else:
                             cell.value = 0
@@ -1008,7 +1009,7 @@ class _CalculoWriter:
                             "None",
                         ):
                             try:
-                                cell.value = round(float(_monto_exacto), 2)
+                                cell.value = redondear(float(_monto_exacto), REDONDEAR_SOLES)
                             except (TypeError, ValueError):
                                 cell.value = 0
                             cell.number_format = "#,##0.00"

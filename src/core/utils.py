@@ -1,6 +1,7 @@
 import pandas as pd
 from pathlib import Path
 from typing import Optional, List
+from src.core.redondeo import REDONDEAR_PRECIO, redondear_serie
 from src.core.data_dictionary import DataDictionary
 
 __all__ = [
@@ -370,7 +371,7 @@ def calcular_precio_unitario_df(
         df[col_resultado]
         .replace([float("inf"), -float("inf")], 0)
         .fillna(0)
-        .round(PRECIO_DECIMALES)
+        .pipe(redondear_serie, REDONDEAR_PRECIO)
     )
 
     return df

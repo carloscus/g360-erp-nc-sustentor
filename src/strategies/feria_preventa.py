@@ -2,6 +2,7 @@ import re
 import pandas as pd
 from pathlib import Path
 from src.core.utils import read_erp_file, build_doc_full, contar_sku_vacios
+from src.core.redondeo import REDONDEAR_PRECIO, REDONDEAR_SOLES, redondear
 from src.core.doc_matcher import seleccionar_mejor_documento
 from src.core.nc_reconciliation import (
     alertas_reconciliacion,
@@ -507,8 +508,8 @@ class FeriaPreventaStrategy:
                 pu = _moda(precios)
                 pcts = [i.PORCENTAJE_APLICADO or 0 for i in items]
                 pct = _moda(pcts)
-                desc_unit = round(pu * pct, 5)
-                pu_res = round(pu - desc_unit, 5)
+                desc_unit = redondear(pu * pct, REDONDEAR_PRECIO)
+                pu_res = redondear(pu - desc_unit, REDONDEAR_PRECIO)
                 tot_sus = sum(i.VALOR_SOPORTE_TOTAL or 0 for i in items)
                 subtotal = sum(i.SUBTOTAL_DESCUENTO or 0 for i in items)
                 docs_str = "; ".join(
@@ -555,7 +556,7 @@ class FeriaPreventaStrategy:
                         "CANT. SOLICITADA": cant_sol,
                         "CANT. SUSTENTAR": cant_sus,
                         "PRECIO NETO": pu_res,
-                        "SUBTOTAL (SIN IGV)": round(subtotal, 2),
+                        "SUBTOTAL (SIN IGV)": redondear(subtotal, REDONDEAR_SOLES),
                         "ALERTA": " | ".join(x for x in (texto_al, alertas_txt) if x),
                     }
                 )
@@ -567,13 +568,13 @@ class FeriaPreventaStrategy:
                         or getattr(items[0], "COD_LINEA", ""),
                         "Cant. Solicitada": cant_sol,
                         "Cant. Sustentada": cant_sus,
-                        "% Cumplimiento": round(pct_cump, 1),
-                        "P.U. Hist.": round(pu, 5),
-                        "Desc. (%) Aplicado": round(pct * 100, 2),
+                        "% Cumplimiento": redondear(pct_cump, 1),
+                        "P.U. Hist.": redondear(pu, REDONDEAR_PRECIO),
+                        "Desc. (%) Aplicado": redondear(pct * 100, 2),
                         "Desc. Unit. (S/)": desc_unit,
                         "P.U. Result.": pu_res,
-                        "Tot. Sustento (S/)": round(tot_sus, 2),
-                        "Subtotal NC (S/)": round(subtotal, 2),
+                        "Tot. Sustento (S/)": redondear(tot_sus, REDONDEAR_SOLES),
+                        "Subtotal NC (S/)": redondear(subtotal, REDONDEAR_SOLES),
                         "Facturas (qty)": docs_str,
                         "FACTURA": fac_principal,
                         "Glosa": " | ".join(
@@ -585,7 +586,9 @@ class FeriaPreventaStrategy:
                         "AUDITORIA_NC": audit,
                         "Cant. Facturada": fact,
                         "Cant. Disponible": disp,
-                        "% Stock Restante": round(cant_sol / disp * 100, 1) if disp > 0 else 0.0,
+                        "% Stock Restante": redondear(cant_sol / disp * 100, 1)
+                        if disp > 0
+                        else 0.0,
                     }
                 )
         else:
@@ -643,21 +646,21 @@ class FeriaPreventaStrategy:
                             "ARTICULO": item.ARTICULO,
                             "LINEA": getattr(item, "LINEA", "") or getattr(item, "COD_LINEA", ""),
                             "Cant. Solicitada": cant_sol,
-                            "Cant. Sustentada": round(qty_doc, 2),
-                            "% Cumplimiento": round(pct_cump, 1),
-                            "P.U. Hist.": round(item.PRECIO_UNITARIO, 5)
+                            "Cant. Sustentada": redondear(qty_doc, REDONDEAR_SOLES),
+                            "% Cumplimiento": redondear(pct_cump, 1),
+                            "P.U. Hist.": redondear(item.PRECIO_UNITARIO, REDONDEAR_PRECIO)
                             if item.PRECIO_UNITARIO is not None
                             else 0.0,
-                            "Desc. (%) Aplicado": round(item.PORCENTAJE_APLICADO * 100, 2),
-                            "Desc. Unit. (S/)": round(item.MONTO_DESCUENTO_UNITARIO, 5)
+                            "Desc. (%) Aplicado": redondear(item.PORCENTAJE_APLICADO * 100, 2),
+                            "Desc. Unit. (S/)": redondear(item.MONTO_DESCUENTO_UNITARIO, REDONDEAR_PRECIO)
                             if item.MONTO_DESCUENTO_UNITARIO is not None
                             else 0.0,
-                            "P.U. Result.": round(item.PRECIO_NETO_FINAL, 5)
+                            "P.U. Result.": redondear(item.PRECIO_NETO_FINAL, REDONDEAR_PRECIO)
                             if item.PRECIO_NETO_FINAL is not None
                             else 0.0,
-                            "Tot. Sustento (S/)": round(monto_doc, 2),
-                            "Subtotal NC (S/)": round(
-                                (item.MONTO_DESCUENTO_UNITARIO or 0) * qty_doc, 2
+                            "Tot. Sustento (S/)": redondear(monto_doc, REDONDEAR_SOLES),
+                            "Subtotal NC (S/)": redondear(
+                                (item.MONTO_DESCUENTO_UNITARIO or 0) * qty_doc, REDONDEAR_SOLES
                             ),
                             "FACTURA": doc,
                             "Facturas (qty)": f"{doc} ({qty_doc:.0f} unid)" if doc else "",
@@ -666,7 +669,7 @@ class FeriaPreventaStrategy:
                             "AUDITORIA_NC": audit_notas,
                             "Cant. Facturada": fact,
                             "Cant. Disponible": disp,
-                            "% Stock Restante": round(cant_sol / disp * 100, 1)
+                            "% Stock Restante": redondear(cant_sol / disp * 100, 1)
                             if disp > 0
                             else 0.0,
                         }

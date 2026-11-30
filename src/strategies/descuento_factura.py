@@ -1,5 +1,6 @@
 import pandas as pd
 from src.domain import RecognitionResult, BusinessAlert, generar_texto_alerta
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 from src.core.utils import normalizar_porcentaje, contar_sku_vacios
 
 
@@ -137,7 +138,7 @@ class DescuentoFacturaStrategy:
 
             # pct ya es fraccion (0.05 = 5%): antes se dividia otra vez /100
             # y un 0.05 capturado daba 100x menos de NC.
-            monto_nc = round(precio * pct * cantidad, 2)
+            monto_nc = redondear(precio * pct * cantidad, REDONDEAR_SOLES)
 
             result_rows.append(
                 {

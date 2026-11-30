@@ -21,6 +21,7 @@ import pandas as pd
 
 from src.core.fechas import excel_fmt_ui, fecha_ui
 from src.core.g360_theme import G360Theme
+from src.core.redondeo import redondear_serie
 from src.core.utils import EXCEL_FMT_UNIT_PRICE, cliente_visible
 
 
@@ -542,12 +543,12 @@ USAR_V2 = True  # switch: False fuerza el paquete v1 (9 lecturas SQL)
 def _sql_round2(vals) -> np.ndarray:
     """ROUND(x, 2) con la semántica de SQLite (half away from zero).
 
-    SQLite suma 0.5*10^-2 y trunca dígitos; floor(|x|*100 + 0.5) replica
-    ese comportamiento sobre los doubles que produce la suma. Difiere de
-    np.round (banker's) en los empates exactos de medio centavo.
+    Delegada en :func:`src.core.redondeo.redondear_serie` para tener un único
+    punto de verdad del redondeo en toda la app. Mismasentradas/salidas:
+    acepta array-like y devuelve np.ndarray con redondeo away from zero a 2
+    decimales (floor(|x|*100 + 0.5)/100).
     """
-    a = np.asarray(vals, dtype="float64")
-    return np.sign(a) * np.floor(np.abs(a) * 100.0 + 0.5) / 100.0
+    return redondear_serie(np.asarray(vals, dtype="float64"), 2)
 
 
 def _none_como_sql(df: pd.DataFrame) -> pd.DataFrame:

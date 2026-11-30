@@ -18,6 +18,7 @@ Las alertas son informativas (no bloquean el pipeline).
 import pandas as pd
 from dataclasses import dataclass
 from typing import List
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 
 
 EPS_QTY = 1e-6  # igualdad de cantidades con tolerancia float
@@ -223,8 +224,8 @@ class CreditNoteAuditor:
                 if _cid == client and _d == doc_id and cd in inv.get("lineas", {})
             )
             if len(grupos) >= 3 and directas_en_folio == 0:
-                soles = round(sum(g["soles"] for _, _, g in grupos), 2)
-                base = round(inv.get("total_soles", 0.0), 2)
+                soles = redondear(sum(g["soles"] for _, _, g in grupos), REDONDEAR_SOLES)
+                base = redondear(inv.get("total_soles", 0.0), REDONDEAR_SOLES)
                 advertencia = ""
                 if soles > base:
                     advertencia = (
@@ -349,8 +350,8 @@ class CreditNoteAuditor:
                     factura_id=factura_id,
                     nc_id=nc_id,
                     sku=sku,
-                    nc_monto=round(soles, 2),
-                    base_monto=round(linea_soles, 2),
+                    nc_monto=redondear(soles, REDONDEAR_SOLES),
+                    base_monto=redondear(linea_soles, REDONDEAR_SOLES),
                     pct=(soles / linea_soles if linea_soles > 0 else 0),
                     nivel_detalle="DIRECTO",
                     cant_factura=round(linea_qty, 4),

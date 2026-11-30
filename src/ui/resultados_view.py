@@ -17,6 +17,7 @@ en funciones puras que reciben datos y devuelven componentes Flet.
 import re
 import flet as ft
 import pandas as pd
+from src.core.redondeo import REDONDEAR_SOLES, redondear, redondear_serie
 from src.core.g360_theme import G360Theme
 from src.core.fechas import fecha_ui
 
@@ -72,7 +73,7 @@ def con_monto_nd(df, marcar_nd=False):
         cant = pd.to_numeric(df["CANTIDAD"], errors="coerce").fillna(1.0)
     else:
         cant = 1.0
-    df["MONTO_ND"] = (dif.where(dif < -0.001, 0.0).abs() * cant).round(2)
+    df["MONTO_ND"] = redondear_serie(dif.where(dif < -0.001, 0.0).abs() * cant, REDONDEAR_SOLES)
     return df
 
 
@@ -532,7 +533,7 @@ def _build_standard_table(
         n_negativas = int(_neg.sum())
         if n_negativas:
             mult = _cants[_neg] if isinstance(_cants, pd.Series) else _cants
-            monto_nd_potencial = round(float((_difs[_neg].abs() * mult).sum()), 2)
+            monto_nd_potencial = redondear(float((_difs[_neg].abs() * mult).sum()), REDONDEAR_SOLES)
 
     rows = []
     for idx, (_, row) in enumerate(_sort_df.iterrows()):

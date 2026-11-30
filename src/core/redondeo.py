@@ -49,6 +49,12 @@ def _escalar(n: int) -> Decimal:
 def redondear(x, n: int = 2) -> float | None:
     """Redondea ``x`` a ``n`` decimales con ROUND_HALF_UP (away from zero).
 
+    Ramifica por tipo de entrada para evitar ruido de punto flotante:
+
+    - ``Decimal``: se usa ``str(x)`` directo (no pasa por float).
+    - ``str``: se usa ``Decimal(x.strip())`` sin conversión a float intermedio.
+    - Numéricos no-Decimal (int, float): se convierten con ``float(x)``.
+
     Args:
         x: valor a redondear. Acepta float, int, str, Decimal, None, NaN, inf.
         n: numero de decimales (default 2).
@@ -59,64 +65,77 @@ def redondear(x, n: int = 2) -> float | None:
     """
     if x is None:
         return None
-    if isinstance(x, str):
-        if x.strip() == "":
-            return None
-        try:
-            x = float(x)
-        except ValueError:
-            return None
     if isinstance(x, bool):
         # bool es subclase de int en Python; tratarlo como número es raro,
         # pero no fallar si llega.
         x = float(x)
 
-    try:
-        xf = float(x)
-    except (TypeError, ValueError):
-        return None
+    if isinstance(x, Decimal):
+        d = x
+    elif isinstance(x, str):
+        s = x.strip()
+        if s == "":
+            return None
+        try:
+            d = Decimal(s)
+        except InvalidOperation:
+            return None
+    else:
+        try:
+            xf = float(x)
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(xf):
+            return float("nan")
+        if math.isinf(xf):
+            return xf
+        d = Decimal(str(xf))
 
-    if math.isnan(xf):
-        return float("nan")
-    if math.isinf(xf):
-        return xf  # +/-inf se pasan como tal
-
-    # Decimal(str(x)) evita el ruido binario de float: 2.675 -> "2.675" -> 2.68
-    d = Decimal(str(xf))
+    # Protección contra quantum inválido o desbordamiento en el contexto
+    # decimal. Si quantize falla, caemos al redondeo manual away from zero
+    # como última defensa (misma semántica: floor(|x| * 10^n + 0.5) * 10^-n).
     quantum = _escalar(n)
-    return float(d.quantize(quantum, rounding=ROUND_HALF_UP))
+    try:
+        return float(d.quantize(quantum, rounding=ROUND_HALF_UP))
+    except (InvalidOperation, OverflowError):
+        try:
+            xf = float(d)
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(xf) or math.isinf(xf):
+            return xf
+        escala = float(quantum)  # 10^-n
+        return (
+            math.floor(abs(xf) / escala + 0.5) * (1.0 if xf >= 0 else -1.0) * escala
+        )
 
 
 def redondear_serie(s, n: int = 2):
     """Versión vectorizada de :func:`redondear` con semántica away from zero.
 
-    Formula: ``sign(x) * floor(abs(x) * 10^n + 0.5) / 10^n``, validada contra
-    :func:`redondear` en empates.
+    Cada elemento se redondea delegando en :func:`redondear`, lo que garantiza
+    paridad exacta escalar/serie (mismo camino Decimal(str) para floats y
+    mismos bordes None/NaN/inf). Rendimiento: map/list comprehension sobre los
+    elementos; suficiente para los volúmenes de cálculo de la app.
 
     Acepta :class:`pandas.Series`, :class:`numpy.ndarray`, ``list`` o escalar.
     Devuelve el mismo tipo que recibe (Series -> Series, escalar -> float).
 
-    Nota: NaN se preserva como NaN; None se convierte en NaN (semántica de
-    Series). Inf se preserva.
+    Nota: NaN se preserva como NaN; None y cadena vacía se convierten en NaN
+    (semántica de Series). Inf se preserva.
     """
-    escalar = 10.0 ** int(n)
 
     def _uno(x) -> float:
-        """Redondea un escalar con la misma semántica que redondear()."""
+        """Redondea un escalar delegando en redondear() para paridad exacta."""
         if x is None:
             return float("nan")
-        try:
-            xf = float(x)
-        except (TypeError, ValueError):
+        resultado = redondear(x, n)
+        if resultado is None:  # cubre "" y strings no interpretables
             return float("nan")
-        if math.isnan(xf):
-            return float("nan")
-        if math.isinf(xf):
-            return xf
-        return math.floor(abs(xf) * escalar + 0.5) * (1.0 if xf >= 0 else -1.0) / escalar
+        return resultado
 
     if isinstance(s, pd.Series):
-        out = s.astype("float64").map(_uno)
+        out = s.map(_uno)
         out.index = s.index
         return out
     if isinstance(s, np.ndarray):

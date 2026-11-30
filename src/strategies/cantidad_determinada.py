@@ -33,6 +33,13 @@ import numpy as np
 import pandas as pd
 
 from src.core.utils import PRECIO_DECIMALES
+from src.core.redondeo import (
+    REDONDEAR_PORCENTAJE,
+    REDONDEAR_PRECIO,
+    REDONDEAR_SOLES,
+    redondear,
+    redondear_serie,
+)
 from src.core.nc_reconciliation import (
     alertas_reconciliacion,
     normalizar_cliente,
@@ -348,8 +355,8 @@ class CantidadDeterminadaStrategy:
         soles_ajustados = pd.to_numeric(
             alloc.get("SOLES_CALCULO", alloc["SOLES"]), errors="coerce"
         ).fillna(0)
-        alloc["PRECIO_HIST"] = np.where(qty_original > 0, soles_ajustados / qty_original, 0).round(
-            PRECIO_DECIMALES
+        alloc["PRECIO_HIST"] = redondear_serie(
+            np.where(qty_original > 0, soles_ajustados / qty_original, 0), REDONDEAR_PRECIO
         )
         # Baseline sin ajustar (precio de factura original): alimenta la
         # columna PRECIO FACTURA del Cálculo. A diferencia de PRECIO_HIST
@@ -357,18 +364,27 @@ class CantidadDeterminadaStrategy:
         soles_factura = pd.to_numeric(
             alloc.get("SOLES_FACTURA", alloc["SOLES"]), errors="coerce"
         ).fillna(0)
-        alloc["PRECIO_HIST_FACTURA"] = np.where(
-            qty_original > 0, soles_factura / qty_original, 0
-        ).round(PRECIO_DECIMALES)
-        alloc["PRECIO_NETO"] = alloc[precio_col]
-        alloc["DESCUENTO_COMPUESTO"] = np.where(
-            alloc["PRECIO_BASE"] > 0, (1 - alloc["PRECIO_NETO"] / alloc["PRECIO_BASE"]).round(4), 0
+        alloc["PRECIO_HIST_FACTURA"] = redondear_serie(
+            np.where(qty_original > 0, soles_factura / qty_original, 0), REDONDEAR_PRECIO
         )
-        alloc["DIFERENCIA"] = (alloc["PRECIO_HIST"] - alloc["PRECIO_NETO"]).round(PRECIO_DECIMALES)
+        alloc["PRECIO_NETO"] = alloc[precio_col]
+        alloc["DESCUENTO_COMPUESTO"] = redondear_serie(
+            np.where(
+                alloc["PRECIO_BASE"] > 0,
+                (1 - alloc["PRECIO_NETO"] / alloc["PRECIO_BASE"]),
+                0,
+            ),
+            REDONDEAR_PORCENTAJE,
+        )
+        alloc["DIFERENCIA"] = redondear_serie(
+            alloc["PRECIO_HIST"] - alloc["PRECIO_NETO"], REDONDEAR_PRECIO
+        )
         # Cantidad EXACTA repartida (nunca más que lo facturado) — es la
         # cantidad visible del resultado en ambas modalidades.
         alloc["CANT_ASIG"] = alloc["_asignado"]
-        alloc["MONTO_NC"] = (alloc["DIFERENCIA"].clip(lower=0) * alloc["CANT_ASIG"]).round(2)
+        alloc["MONTO_NC"] = redondear_serie(
+            alloc["DIFERENCIA"].clip(lower=0) * alloc["CANT_ASIG"], REDONDEAR_SOLES
+        )
         alloc["CANTIDAD"] = alloc["CANT_ASIG"]
         alloc["FACTURA"] = alloc.apply(_build_factura, axis=1)
 
@@ -530,7 +546,7 @@ def _agregar_cobertura(
     alloc["Stock Sustentado"] = alloc.get("CANT_ASIG", pd.Series(0.0)).astype(float)
     # Porcentaje: asignado / facturado de esa fila.
     alloc["% Stock Restante"] = [
-        round(s / f * 100, 1) if f > 0 else 0.0
+        redondear(s / f * 100, 1) if f > 0 else 0.0
         for s, f in zip(alloc["Stock Sustentado"], alloc["Cantidad Facturada"])
     ]
 
@@ -560,13 +576,15 @@ def _propagar_cobertura_consolidada(
     if soles_factura_por_sku:
         # Baseline por SKU: soles totales de factura / unidades totales.
         df_result["PRECIO_HIST_FACTURA"] = [
-            round(float(soles_factura_por_sku.get(s, 0.0)) / f, 5) if f > 0 else 0.0
+            redondear(float(soles_factura_por_sku.get(s, 0.0)) / f, REDONDEAR_PRECIO)
+            if f > 0
+            else 0.0
             for s, f in zip(skus, df_result["Cantidad Facturada"])
         ]
     df_result["Stock Sustentado"] = pd.to_numeric(
         df_result.get("CANTIDAD", pd.Series(0.0, index=df_result.index)), errors="coerce"
     ).fillna(0)
     df_result["% Stock Restante"] = [
-        round(float(pedido_por_sku.get(s, 0.0)) / f * 100, 1) if f > 0 else 0.0
+        redondear(float(pedido_por_sku.get(s, 0.0)) / f * 100, 1) if f > 0 else 0.0
         for s, f in zip(skus, df_result["Cantidad Disponible"])
     ]

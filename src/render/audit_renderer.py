@@ -21,6 +21,7 @@ from openpyxl import Workbook
 from openpyxl.drawing.image import Image as XlImage
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 from src.render.g360_styles import (
     EXP_NAVY,
     EXP_BORDER,
@@ -357,7 +358,7 @@ def generar_historico_clasico(
         c_qty.font = TOT_FONT
         c_qty.number_format = "#,##0"
         c_qty.alignment = Alignment(horizontal="right")
-        c_mon = ws.cell(row=t_row, column=9, value=round(tot_soles, 2))
+        c_mon = ws.cell(row=t_row, column=9, value=redondear(tot_soles, REDONDEAR_SOLES))
         c_mon.font = TOT_FONT
         c_mon.number_format = "#,##0.00"
         c_mon.alignment = Alignment(horizontal="right")

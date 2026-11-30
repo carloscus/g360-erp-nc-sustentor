@@ -23,6 +23,7 @@ import logging
 import re
 from typing import Optional
 
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 from src.core.utils import format_doc_id
 
 logger = logging.getLogger(__name__)
@@ -171,7 +172,7 @@ def resolver_qr_factura(df, ruc_cliente: str = "") -> Optional[dict]:
         "tipo_doc": TIPO_DOC_SUNAT_FACTURA,
         "serie": str(serie),
         "numero": str(numero),
-        "total": round(float(total), 2),
+        "total": redondear(float(total), REDONDEAR_SOLES),
         "fecha": fecha[:10],
         "ruc_adq": ruc,
     }

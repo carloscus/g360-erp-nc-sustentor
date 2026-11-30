@@ -1,4 +1,5 @@
 import pandas as pd
+from src.core.redondeo import REDONDEAR_SOLES, redondear_serie
 from src.domain import ExpedienteComercial, RecognitionResult, BusinessAlert
 from src.core.utils import normalizar_porcentaje
 
@@ -112,7 +113,9 @@ class VolumeRebateStrategy:
 
         nc_por_linea = config.get("nc_por_linea", {})
         if nc_por_linea:
-            grouped["MONTO_NC_ND"] = grouped[grupo_cols[0]].map(nc_por_linea).fillna(0).round(2)
+            grouped["MONTO_NC_ND"] = redondear_serie(
+                grouped[grupo_cols[0]].map(nc_por_linea).fillna(0), REDONDEAR_SOLES
+            )
         else:
             grouped["MONTO_NC_ND"] = 0.0
 
@@ -138,8 +141,12 @@ class VolumeRebateStrategy:
             )
 
         if monto_col:
-            grouped["MONTO_NC"] = (grouped[monto_col] * rebate_rate).round(2)
-            grouped["%_DEL_TOTAL"] = (grouped[monto_col] / total_compra * 100).round(2)
+            grouped["MONTO_NC"] = redondear_serie(
+                grouped[monto_col] * rebate_rate, REDONDEAR_SOLES
+            )
+            grouped["%_DEL_TOTAL"] = redondear_serie(
+                grouped[monto_col] / total_compra * 100, REDONDEAR_SOLES
+            )
         else:
             grouped["MONTO_NC"] = 0.0
             grouped["%_DEL_TOTAL"] = 0.0

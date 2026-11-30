@@ -1,3 +1,4 @@
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 from src.domain import (
     ExpedienteComercial,
     RecognitionResult,
@@ -144,7 +145,7 @@ class CancelInvoiceStrategy:
             if "DOC_CLIENTE" in factura_df.columns
             else ""
         )
-        igv_factura = round(total_factura * 0.18 / 1.18, 2)  # IGV incluido en SOLES
+        igv_factura = redondear(total_factura * 0.18 / 1.18, REDONDEAR_SOLES)  # IGV incluido en SOLES
 
         recs = []
         encontradas = [f for f in factura_ids if f in set(factura_df["_factura_label"])]

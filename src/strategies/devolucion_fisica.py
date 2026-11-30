@@ -22,6 +22,7 @@ Insumos
 
 import pandas as pd
 
+from src.core.redondeo import REDONDEAR_PRECIO, REDONDEAR_SOLES, redondear
 from src.core.utils import build_doc_full, safe_float, split_doc_id
 from src.domain import (
     BusinessAlert,
@@ -270,16 +271,16 @@ class DevolucionFisicaStrategy:
                 precio, detalle_nc = _precio_neto_linea(
                     doc, sku, cant_linea, float(linea["SOLES"]), notas
                 )
-                monto = round(tomar * precio, 2)
+                monto = redondear(tomar * precio, REDONDEAR_SOLES)
                 cortes.append((doc, tomar, precio, monto, detalle_nc))
                 filas_ind.append(
                     {
                         "SKU": sku_mostrar,
                         "ARTICULO": nombre_req or str(linea.get("ARTICULO", "")),
                         "FACTURA": doc,
-                        "CANTIDAD": round(tomar, 2),
-                        "CANTIDAD_DEVUELTA": round(tomar, 2),
-                        "PRECIO_HIST": round(precio, PRECIO_DECIMALES),
+                        "CANTIDAD": redondear(tomar, REDONDEAR_SOLES),
+                        "CANTIDAD_DEVUELTA": redondear(tomar, REDONDEAR_SOLES),
+                        "PRECIO_HIST": redondear(precio, REDONDEAR_PRECIO),
                         "MONTO_FACTURA": monto,
                         "MONTO_NC": monto,
                         "AUDITORIA_NC": detalle_nc,
@@ -399,7 +400,7 @@ class DevolucionFisicaStrategy:
         for sku, g in df_ind.groupby("SKU", sort=False):
             precios = g["PRECIO_HIST"].tolist()
             pu = _moda(precios)
-            monto = round(float(g["MONTO_NC"].sum()), 2)
+            monto = redondear(float(g["MONTO_NC"].sum()), REDONDEAR_SOLES)
             facturas = sorted({str(f).strip() for f in g["FACTURA"] if str(f).strip()})
             alertas_txt = []
             if g["CANTIDAD"].sum() <= 0:
@@ -432,9 +433,11 @@ class DevolucionFisicaStrategy:
                 {
                     "SKU": sku,
                     "ARTICULO": str(g["ARTICULO"].iloc[0]),
-                    "CANTIDAD": round(float(g["CANTIDAD"].sum()), 2),
-                    "CANTIDAD_DEVUELTA": round(float(g["CANTIDAD"].sum()), 2),
-                    "PRECIO_HIST": round(float(pu), PRECIO_DECIMALES),
+                    "CANTIDAD": redondear(float(g["CANTIDAD"].sum()), REDONDEAR_SOLES),
+                    "CANTIDAD_DEVUELTA": redondear(
+                        float(g["CANTIDAD"].sum()), REDONDEAR_SOLES
+                    ),
+                    "PRECIO_HIST": redondear(float(pu), REDONDEAR_PRECIO),
                     "MONTO_FACTURA": monto,
                     "MONTO_NC": monto,
                     "MONTO_EXACTO": monto,

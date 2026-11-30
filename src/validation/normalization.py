@@ -3,6 +3,7 @@ import pandas as pd
 import re
 import logging
 from typing import Optional, List
+from src.core.redondeo import REDONDEAR_PRECIO, redondear_serie
 from src.core.utils import (
     HEADER_MAP,
     HEADER_KEYWORDS,
@@ -539,7 +540,7 @@ class NormalizationEngine:
             df[c] = fracciones
             self._registrar_alertas_descuento(df, c, codigos)
             precio_calculado *= 1 - fracciones
-        df["PRECIO_CALCULADO"] = precio_calculado.round(PRECIO_DECIMALES)
+        df["PRECIO_CALCULADO"] = redondear_serie(precio_calculado, REDONDEAR_PRECIO)
         # Barrera: un precio neto negativo es imposible. Si aparece, el
         # descuento o la base estan mal capturados (nunca se propaga).
         negativos = (df["PRECIO_CALCULADO"] < 0) & (precio_inicial > 0)
@@ -563,8 +564,8 @@ class NormalizationEngine:
                     motor="Normalization",
                 )
             )
-            df.loc[negativos, "PRECIO_CALCULADO"] = precio_inicial[negativos].round(
-                PRECIO_DECIMALES
+            df.loc[negativos, "PRECIO_CALCULADO"] = redondear_serie(
+                precio_inicial[negativos], REDONDEAR_PRECIO
             )
         if "PRECIO_NETO" in df.columns and not df.columns.duplicated().any():
             suma_neto = df["PRECIO_NETO"].sum()

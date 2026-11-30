@@ -442,6 +442,14 @@ Los siguientes valores son filtrados automáticamente:
 | MONTO NC | 2 | `S/ #,##0.00` → S/ 3.10 |
 | Subtotal / IGV / Total | 2 | `S/ #,##0.00` → S/ 10.85 |
 
+**Semántica de redondeo:** todos los cálculos finales usan **ROUND_HALF_UP (away from zero)**
+en `src/core/redondeo.py` (`redondear` / `redondear_serie`). Los empates de medio centavo se
+redondean lejos de cero: `0.005 → 0.01`, `2.5 → 3`, `-0.005 → -0.01`. Los decimales se leen
+desde `Decimal(str(x))` para evitar ruido binario de float (p. ej. `2.675 → 2.68`). Los bordes
+se respetan: `None → None`, `NaN → NaN`, `inf → inf`, `"" → None`. Las escalas son:
+`REDONDEAR_SOLES = 2` (montos/totales), `REDONDEAR_PRECIO = 5` (precios unitarios),
+`REDONDEAR_PORCENTAJE = 4` (porcentajes/fracciones).
+
 **Filtrado de Negativos por Redondeo:**
 - DIF. UNITARIA usa `MAX(0, ROUND(PRECIO_HIST - PRECIO_NETO, 5))`
 - Esto evita diferencias negativas causadas por precisión de punto flotante

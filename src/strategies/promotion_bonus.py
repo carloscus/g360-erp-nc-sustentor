@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import re
+from src.core.redondeo import REDONDEAR_SOLES, redondear_serie
 from src.core.utils import format_doc_id
 from src.domain import (
     ExpedienteComercial,
@@ -132,8 +133,8 @@ class PromotionBonusStrategy:
         grouped["COMPRAR"] = comprar
         grouped["CICLOS"] = grouped["CANTIDAD_TOTAL"] // comprar
         grouped["UNIDADES_BONIFICADAS"] = grouped["CICLOS"] * regalar
-        grouped["MONTO_NC"] = (grouped["UNIDADES_BONIFICADAS"] * grouped["PRECIO_UNITARIO"]).round(
-            2
+        grouped["MONTO_NC"] = redondear_serie(
+            grouped["UNIDADES_BONIFICADAS"] * grouped["PRECIO_UNITARIO"], REDONDEAR_SOLES
         )
 
         # Alertas

@@ -9,6 +9,7 @@ Cubre:
 """
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -143,3 +144,50 @@ def test_idempotencia_serie():
             assert math.isnan(b)
         else:
             assert b == pytest.approx(a)
+
+
+def test_decimal_entrada_sin_ruido_binario():
+    """Decimal(str) se usa directo: no pasa por float."""
+    assert redondear(Decimal("2.675"), 2) == pytest.approx(2.68)
+    assert redondear(Decimal("0.005"), 2) == pytest.approx(0.01)
+    assert redondear(Decimal("-0.005"), 2) == pytest.approx(-0.01)
+    assert redondear(Decimal("2.5"), 0) == pytest.approx(3.0)
+
+
+def test_string_decimal_sin_float_intermedio():
+    """Strings se parsean como Decimal directo, no como float."""
+    assert redondear("2.675", 2) == pytest.approx(2.68)
+    assert redondear("0.005", 2) == pytest.approx(0.01)
+    assert redondear("  2.675  ", 2) == pytest.approx(2.68)  # con espacios
+    assert math.isnan(redondear("nan", 2))
+
+
+def test_inf_explícitos():
+    """Inf y -inf se preservan como tales, por float y por string."""
+    assert redondear(float("inf"), 2) == float("inf")
+    assert redondear(float("-inf"), 2) == float("-inf")
+    assert redondear("inf", 2) == float("inf")
+    assert redondear("-inf", 2) == float("-inf")
+
+
+def test_paridad_decimal_en_serie():
+    """Decimal en serie redondea igual que su escalar (paridad exacta)."""
+    valores = [Decimal("2.675"), Decimal("-0.005"), Decimal("3.5"), Decimal("0.0049")]
+    esperados = [redondear(v, 2) for v in valores]
+    serie = redondear_serie(pd.Series(valores), 2)
+    for v, e in zip(serie, esperados):
+        assert v == pytest.approx(e)
+
+
+def test_paridad_string_en_serie():
+    """Strings en serie redondean igual que su escalar."""
+    valores = ["2.675", "-0.005", "3.5", "0.0049", "", "nan"]
+    esperados = [redondear(v, 2) for v in valores]
+    # "" y "nan" -> None en redondear -> nan en serie.
+    esperados_serie = [float("nan") if e is None else e for e in esperados]
+    serie = redondear_serie(pd.Series(valores, dtype=object), 2)
+    for v, e in zip(serie, esperados_serie):
+        if math.isnan(e):
+            assert math.isnan(v)
+        else:
+            assert v == pytest.approx(e)
