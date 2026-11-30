@@ -13,6 +13,7 @@ import pytest
 
 from src.domain import RecognitionResult
 from src.core.models import ProcessedItem
+from src.core.redondeo import redondear
 
 
 @pytest.fixture
@@ -148,13 +149,13 @@ class TestConstruirDataframesFeriaPreventa:
                     "LINEA": linea,
                     "Cant. Solicitada": cant_sol,
                     "Cant. Sustentada": cant_sus,
-                    "% Cumplimiento": round(pct_cump, 1),
-                    "P.U. Hist.": round(item.PRECIO_UNITARIO or 0, 5),
-                    "Desc. (%) Aplicado": round(item.PORCENTAJE_APLICADO * 100, 2),
-                    "Desc. Unit. (S/)": round(item.MONTO_DESCUENTO_UNITARIO or 0, 5),
-                    "P.U. Result.": round(item.PRECIO_NETO_FINAL or 0, 5),
-                    "Tot. Sustento (S/)": round(0.0, 2),
-                    "Subtotal NC (S/)": round(item.SUBTOTAL_DESCUENTO or 0, 2),
+                    "% Cumplimiento": redondear(pct_cump, 1),
+                    "P.U. Hist.": redondear(item.PRECIO_UNITARIO or 0, 5),
+                    "Desc. (%) Aplicado": redondear(item.PORCENTAJE_APLICADO * 100, 2),
+                    "Desc. Unit. (S/)": redondear(item.MONTO_DESCUENTO_UNITARIO or 0, 5),
+                    "P.U. Result.": redondear(item.PRECIO_NETO_FINAL or 0, 5),
+                    "Tot. Sustento (S/)": redondear(0.0, 2),
+                    "Subtotal NC (S/)": redondear(item.SUBTOTAL_DESCUENTO or 0, 2),
                     "Facturas (qty)": docs_str,
                     "Glosa": " | ".join(glosa),
                     "Alerta": "OK",
@@ -281,7 +282,7 @@ class TestReconocimientoFeriaPreventa:
                     "ARTICULO": item.ARTICULO,
                     "Cant. Solicitada": item.CANTIDAD_SOLICITADA,
                     "Cant. Sustentada": item.CANTIDAD_REAL_ENCONTRADA,
-                    "% Cumplimiento": round(
+                    "% Cumplimiento": redondear(
                         100 * item.CANTIDAD_REAL_ENCONTRADA / item.CANTIDAD_SOLICITADA, 1
                     ),
                     "Subtotal NC (S/)": item.SUBTOTAL_DESCUENTO,

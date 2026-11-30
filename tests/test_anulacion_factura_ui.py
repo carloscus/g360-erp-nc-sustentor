@@ -16,6 +16,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from src.core.redondeo import redondear
 from src.core import ventas_db
 from src.core.ventas_db_client import VentasDbClient
 from src.core.xls_processor import derivar_campos
@@ -235,7 +236,7 @@ def test_qr_sunat_datos_factura_original():
         "01",
         "204",
         "69002",
-        f"{round(9101.25 * 0.18 / 1.18, 2):.2f}",  # IGV incluido: total * 18/118
+        f"{redondear(9101.25 * 0.18 / 1.18):.2f}",  # IGV incluido: total * 18/118
         "9101.25",
         "2026-09-25",
         "6",
@@ -277,7 +278,7 @@ def test_qr_cadena_lleva_el_total_real_de_la_factura():
     assert partes[2] == "204"
     assert partes[3] == "69002"
     # IGV es total * 18/118, porque el total lo incluye
-    assert partes[4] == f"{round(9101.25 * 0.18 / 1.18, 2):.2f}"
+    assert partes[4] == f"{redondear(9101.25 * 0.18 / 1.18):.2f}"
     assert partes[5] == "9101.25"
 
 

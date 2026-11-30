@@ -35,7 +35,7 @@ from pathlib import Path
 # --- Constantes del proyecto -------------------------------------------------
 
 ARTIFACT = "g360-nc-sustentor"
-SETUP_NAME = "G360-NC-Sustentor-1.2.2-Setup.exe"
+SETUP_NAME = "G360-NC-Sustentor-1.2.3-Setup.exe"
 # Umbral generoso para detectar un bundle vacío o truncado: el conteo exacto
 # depende de las dependencias instaladas, así que no usamos un número fijo.
 BUNDLE_FILE_MIN = 1000

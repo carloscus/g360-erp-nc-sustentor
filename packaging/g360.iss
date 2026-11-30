@@ -9,13 +9,13 @@
 [Setup]
 AppId={{8F307F60-AC65-4E66-9E3E-9F8869BCBB71}}
 AppName=G360 NC Sustentor
-AppVersion=1.2.2
+AppVersion=1.2.3
 AppPublisher=CIPSA
 DefaultDirName={localappdata}\Programs\G360 NC Sustentor
 DefaultGroupName=G360 NC Sustentor
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=G360-NC-Sustentor-1.2.2-Setup
+OutputBaseFilename=G360-NC-Sustentor-1.2.3-Setup
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\g360-nc-sustentor.exe
 Compression=lzma2/max

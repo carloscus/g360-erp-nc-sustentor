@@ -4,7 +4,7 @@
 
 ### Version
 - **pyproject.toml**: `flet[desktop]>=1.0.5`
-- **Versión app**: `1.2.2`
+- **Versión app**: `1.2.3`
 
 ### Tests
 ```
@@ -71,7 +71,7 @@ Cuando `MAX(fecha_orig) == hoy`, antes de descargar:
 | `docs/inspeccion-liviana.md` | Explicación detallada de la feature |
 | `docs/CHANGELOG.md` | Historial de cambios |
 | `docs/flet-migration.md` | Actualizado con estado ✅ |
-| `README.md` | Versión actualizada a 1.2.2 |
+| `README.md` | Versión actualizada a 1.2.3 |
 
 ---
 
