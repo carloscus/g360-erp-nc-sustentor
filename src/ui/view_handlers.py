@@ -2241,6 +2241,7 @@ class _ViewHandlers:
                 vendedor_display=vendedor_display,
                 antecedentes=self.antecedentes.value or "",
                 observaciones=self.observaciones.value or "",
+                motivo_descuento=self.motivo_descuento.value or "",
                 desktop_path=self.app._get_desktop_path(),
                 ocultar_cero=self.chk_ocultar_cero.value,
                 generar_nota_debito=self.chk_gen_nd.value or self.chk_solo_ndb.value,
@@ -2386,6 +2387,12 @@ class _ViewHandlers:
             try:
                 desc_pct.value = ""
                 desc_pct.disabled = False
+            except Exception:
+                pass
+        motivo = getattr(self, "motivo_descuento", None)
+        if motivo is not None:
+            try:
+                motivo.value = ""
             except Exception:
                 pass
         self.lista_path = None

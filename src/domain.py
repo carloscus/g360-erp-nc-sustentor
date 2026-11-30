@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 import pandas as pd
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 
 CATALOGO_ALERTAS = {
     "AL01": {
@@ -60,7 +61,7 @@ def generar_texto_alerta(codigo: str = "OK", **kwargs) -> str:
         cant = kwargs.get("cantidad", 0)
         base = f"AL01 - Diferencia positiva S/ {dif:.5f}"
         if cantidad := kwargs.get("cantidad"):
-            total = round(dif * cantidad, 2)
+            total = redondear(dif * cantidad, REDONDEAR_SOLES)
             base += f" (total S/ {total:,.2f})"
         p_fact = kwargs.get("precio_facturado")
         p_neto = kwargs.get("precio_neto")
@@ -172,7 +173,7 @@ def generar_texto_alerta(codigo: str = "OK", **kwargs) -> str:
         diferencia = kwargs.get("diferencia", 0)
         base = f"AL14 - Diferencia negativa S/ {abs(diferencia):.5f}"
         if cantidad := kwargs.get("cantidad"):
-            base += f" (total S/ {round(abs(diferencia) * cantidad, 2):,.2f})"
+            base += f" (total S/ {redondear(abs(diferencia) * cantidad, REDONDEAR_SOLES):,.2f})"
         sku = kwargs.get("sku")
         if sku:
             base += f" (SKU {sku})"
@@ -274,6 +275,7 @@ class PipelineContext:
     log: list = field(default_factory=list)
     antecedentes: str = ""
     observaciones: str = ""
+    motivo_descuento: str = ""
 
     def log_evento(self, evento: str):
         self.log.append(f"[{datetime.now().strftime('%H:%M:%S')}] {evento}")

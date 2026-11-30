@@ -9,6 +9,7 @@ from openpyxl.styles import Alignment, Border, Side, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.drawing.image import Image as XlImage
 from src.domain import RecognitionResult, CATALOGO_ALERTAS
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 from src.core.utils import EXCEL_FMT_NUMBER, EXCEL_FMT_CURRENCY, EXCEL_FMT_PCT
 from src.core.fechas import fecha_ui
 from src.render.qr_documento import imagen_qr, resolver_qr_factura
@@ -741,6 +742,7 @@ class ExcelRenderer(_CalculoWriter):
         antecedentes: str = "",
         observaciones: str = "",
         modalidad: str = "individual",
+        motivo_descuento: str = "",
     ) -> Path:
         # Prioriza dataframe_excel (reporte detallado 13 cols) si esta disponible.
         # Si no, cae a dataframe (vista previa) para retro-compatibilidad.
@@ -1014,7 +1016,7 @@ class ExcelRenderer(_CalculoWriter):
             ):
                 val = row.get(key, "")
                 if isinstance(val, float):
-                    val = round(val, 2) if key != "%_NC" else val
+                    val = redondear(val, REDONDEAR_SOLES) if key != "%_NC" else val
                 c = ws_res.cell(row=row_idx, column=col, value=val)
                 c.border = Border(
                     left=Side(style="thin", color="BFBFBF"),

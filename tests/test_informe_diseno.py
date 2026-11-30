@@ -212,6 +212,20 @@ class TestFraseCierre:
             "en 2 SKU."
         ) in pars
 
+    def test_descuento_con_motivo(self, tmp_path):
+        pars = _parrafos(
+            _generar(
+                tmp_path,
+                tipo_calculo="descuento_precio",
+                motivo_descuento="rebate por volumen",
+            )
+        )
+        assert (
+            "Se revisaron los descuentos rebate por volumen frente al histórico; "
+            "la nota de crédito por S/ 1,249.76 regulariza el reconocimiento "
+            "en 2 SKU."
+        ) in pars
+
     def test_otro_tipo_fallback_con_importe(self, tmp_path):
         pars = _parrafos(_generar(tmp_path, tipo_calculo="devolucion_fisica"))
         assert any("Importe regularizado: S/ 1,249.76 en 2 SKU." in t for t in pars)

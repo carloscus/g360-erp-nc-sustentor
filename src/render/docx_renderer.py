@@ -10,6 +10,7 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 from datetime import datetime
 from src.domain import RecognitionResult, ExpedienteComercial
+from src.core.redondeo import REDONDEAR_SOLES, redondear
 from src.core.utils import coerce_str
 from src.core.fechas import fecha_ui
 from src.render.qr_documento import imagen_qr, lista_docs
@@ -307,8 +308,8 @@ class DocxInformeRenderer:
                     pass
 
         ruc = self._extraer_ruc(df_datos)
-        igv = round(total_nc * 0.18, 2)
-        total_con_igv = round(total_nc + igv, 2)
+        igv = redondear(total_nc * 0.18, REDONDEAR_SOLES)
+        total_con_igv = redondear(total_nc + igv, REDONDEAR_SOLES)
         descripcion = datos.get("descripcion", "")
         observaciones = datos.get("observaciones", "")
         vendedor = datos.get("representante", "")
@@ -335,7 +336,9 @@ class DocxInformeRenderer:
         )
         tipo_leg = self._tipo_legacy(datos.get("tipo_calculo", "") or tipo)
         self._agregar_resultado(doc, total_nc, igv, total_con_igv)
-        frase = self._frase_cierre(tipo_leg, modalidad, df, total_nc)
+        frase = self._frase_cierre(
+            tipo_leg, modalidad, df, total_nc, datos.get("motivo_descuento", "")
+        )
         self._agregar_analisis(doc, tipo, descripcion, frase)
         self._agregar_observaciones(doc, observaciones)
         self._agregar_documentos(
@@ -491,7 +494,9 @@ class DocxInformeRenderer:
         base = df[df[monto_col] > 0] if monto_col else df
         return len(base["SKU"].unique())
 
-    def _frase_cierre(self, tipo_leg: str, modalidad: str, df, total: float) -> str:
+    def _frase_cierre(
+        self, tipo_leg: str, modalidad: str, df, total: float, motivo: str = ""
+    ) -> str:
         """Frase de cierre del análisis, personalizada por tipo de proceso.
 
         Semántica del negocio: regularización de documentos o promociones —
@@ -513,6 +518,12 @@ class DocxInformeRenderer:
                 f"en {skus} SKU de la factura {docs[0]}."
             )
         if tipo_leg in ("descuento_precio", "descuento_factura"):
+            if motivo.strip() != "":
+                return (
+                    f"Se revisaron los descuentos {motivo} frente al histórico; "
+                    f"la nota de crédito por {total_txt} regulariza el reconocimiento "
+                    f"en {skus} SKU."
+                )
             return (
                 f"Se revisaron los descuentos omitidos frente al histórico; "
                 f"la nota de crédito por {total_txt} regulariza lo no aplicado "

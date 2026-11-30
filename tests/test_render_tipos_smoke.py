@@ -324,8 +324,8 @@ class TestHumoDocx:
         claves = {
             "diferencia_precio": "histórico",
             "diferencia_cantidad": "cantidad exacta",
-            "descuento_precio": "omitidos",
-            "descuento_factura": "omitidos",
+            "descuento_precio": "regulariza",
+            "descuento_factura": "regulariza",
             "bonificacion_promocion": "bonificación",
             "rebate_volumen": "rebate",
             "anular_factura": "anula",

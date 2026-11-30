@@ -24,6 +24,7 @@ import logging
 import time
 
 import pandas as pd
+from src.core.redondeo import REDONDEAR_SOLES, redondear, redondear_serie
 from src.domain import RecognitionResult
 from src.render.excel_renderer import ExcelRenderer
 from src.render.g360_styles import (
@@ -67,6 +68,7 @@ def generar_expediente(
     ocultar_cero: bool = False,
     generar_nota_debito: bool = False,
     solo_ndb: bool = False,
+    motivo_descuento: str = "",
 ) -> list:
     """Genera expedientes comerciales (Excel + DOCX).
 
@@ -91,7 +93,7 @@ def generar_expediente(
         nd = df_res[df_res["DIFERENCIA"].fillna(0) < -0.001].copy()
         if not nd.empty:
             cant = nd.get("CANTIDAD", pd.Series(1.0, index=nd.index))
-            nd["MONTO_ND"] = (nd["DIFERENCIA"].abs() * cant).round(2)
+            nd["MONTO_ND"] = redondear_serie(nd["DIFERENCIA"].abs() * cant, REDONDEAR_SOLES)
             df_nd = nd
 
     # Opcional: excluir filas en 0.00 (estado "coincide": |DIFERENCIA|≈0).
@@ -177,6 +179,7 @@ def generar_expediente(
             df_nd=df_nd,
             cods=cods,
             solo_ndb=solo_ndb,
+            motivo_descuento=motivo_descuento,
         )
     # ── Consolidado: un expediente por cliente ──
     else:
@@ -194,6 +197,7 @@ def generar_expediente(
             df_nd=df_nd,
             cods=cods,
             solo_ndb=solo_ndb,
+            motivo_descuento=motivo_descuento,
         )
 
     logger.info(
@@ -333,6 +337,7 @@ def _generar_individual(
     df_nd=None,
     cods: dict | None = None,
     solo_ndb: bool = False,
+    motivo_descuento: str = "",
 ) -> list:
     """Individual: un Expediente por factura dentro de cada cliente."""
     dirs = []
@@ -361,6 +366,7 @@ def _generar_individual(
                     vendedor_display=vendedor_display,
                     antecedentes=antecedentes,
                     observaciones=observaciones,
+                    motivo_descuento=motivo_descuento,
                     desktop_path=desktop_path,
                     df_nd=df_nd,
                     solo_ndb=solo_ndb,
@@ -384,6 +390,7 @@ def _generar_individual(
                     vendedor_display=vendedor_display,
                     antecedentes=antecedentes,
                     observaciones=observaciones,
+                    motivo_descuento=motivo_descuento,
                     desktop_path=desktop_path,
                     df_nd=df_nd,
                     solo_ndb=solo_ndb,
@@ -415,6 +422,7 @@ def _generar_consolidado(
     df_nd=None,
     cods: dict | None = None,
     solo_ndb: bool = False,
+    motivo_descuento: str = "",
 ) -> list:
     """Consolidado: un Expediente por cliente (todas las facturas juntas)."""
     dirs = []
@@ -435,6 +443,7 @@ def _generar_consolidado(
                 vendedor_display=vendedor_display,
                 antecedentes=antecedentes,
                 observaciones=observaciones,
+                motivo_descuento=motivo_descuento,
                 desktop_path=desktop_path,
                 df_nd=df_nd,
                 solo_ndb=solo_ndb,
@@ -691,6 +700,7 @@ def _generar_uno(
     desktop_path: Path,
     df_nd=None,
     solo_ndb: bool = False,
+    motivo_descuento: str = "",
 ) -> Path:
     """Genera UN expediente (Excel + DOCX) y retorna el directorio.
 
@@ -734,6 +744,7 @@ def _generar_uno(
         "modalidad": modalidad,
         "periodo": periodo_txt,
         "fecha_documento": fecha_doc,
+        "motivo_descuento": motivo_descuento,
         "historico_config": historico_config.as_dict() if historico_config else {},
     }
 
@@ -1127,7 +1138,7 @@ def _generar_calculo_nd(nd_sub, tipo, cliente, vendedor, doc_ref, ruc, nd_path):
     c.border = thin
     c.alignment = Alignment(horizontal="right")
     ws.merge_cells(f"A{r}:H{r}")
-    t = ws.cell(row=r, column=9, value=round(gran_total, 2))
+    t = ws.cell(row=r, column=9, value=redondear(gran_total, REDONDEAR_SOLES))
     t.font = Font(bold=True, size=10, color=EXP_ERR_TX)
     t.fill = total_fill
     t.border = thin

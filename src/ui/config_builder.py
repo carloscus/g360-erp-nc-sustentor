@@ -140,6 +140,7 @@ def build_config(tipo_actual: str, ui: dict[str, Any]) -> dict:
 
     if tipo_actual == "descuento_precio":
         config["descuento_pct"] = _safe_float(ui.get("descuento_pct"))
+        config["motivo_descuento"] = ui.get("motivo_descuento", "")
         desc_path = ui.get("desc_file_path") or ui.get("sku_filter_path")
         if desc_path:
             sku_map = _read_sku_filter(desc_path)

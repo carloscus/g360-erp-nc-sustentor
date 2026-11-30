@@ -253,6 +253,7 @@ class _ViewHelpers:
             "factura_df": (self._sel_facturas[0][1] if len(self._sel_facturas) == 1 else None),
             "facturas_sel": [f for _, f in self._sel_facturas],
             "descuento_pct": self.descuento_pct.value,
+            "motivo_descuento": self.motivo_descuento.value,
             "desc_file_path": self.desc_file_path,
             "sku_filter_path": self.sku_filter_path,
             "historico_config": historico.as_dict(),

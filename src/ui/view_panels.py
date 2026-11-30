@@ -520,6 +520,11 @@ class _ViewPanels:
             keyboard=ft.KeyboardType.NUMBER,
             on_change=self._on_descuento_pct_change,
         )
+        self.motivo_descuento = control_factory.text_field(
+            "Motivo del descuento (opcional)",
+            width=control_factory.WIDTH_FILTER,
+            tooltip="Ejemplos: rebate · omisión · adicional promocional · feria · acuerdo comercial",
+        )
         self.selector_pb = None  # placeholder eliminado (legacy)
 
         self.linea_checkboxes: dict[str, ft.Checkbox] = {}
@@ -983,6 +988,7 @@ class _ViewPanels:
                 )
             )
             config_cols.append(self.descuento_pct)
+            config_cols.append(self.motivo_descuento)
 
         if self._tipo_incluye(
             "diferencia_precio", "diferencia_cantidad", "diferencia_stock", "devolucion_fisica"
